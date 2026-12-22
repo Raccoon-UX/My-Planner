@@ -1,0 +1,13 @@
+{
+  "name": "my-planner-2027",
+  "version": "1.0.0",
+  "description": "2027 My planner — local-first personal planner and life dashboard",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
