@@ -1,5 +1,6 @@
 import { add, card, cols, edit, tabs, tick } from '../components.js';
 import { ctx } from '../state.js';
+import { getLinkedTasks, isRecurring } from '../tasks.js';
 import { esc, ic, nice, num } from '../utils.js';
 import { T } from './today.js';
 
@@ -21,8 +22,10 @@ function daysView() {
         m
           .slice(0, 60)
           .map(
-            k =>
-              `<section class="card"><div class="row sp"><h3>${nice(k)}</h3><button type="button" class="lk sm" data-a="open" data-k="${k}">Open day</button></div>${ctx.S.days[k].grat ? `<p><b>One good thing:</b> ${esc(ctx.S.days[k].grat)}</p>` : ''}${ctx.S.days[k].jr ? `<p class="jr">${esc(ctx.S.days[k].jr)}</p>` : ''}</section>`
+            k => {
+              const linked = getLinkedTasks('journalDate', k).filter(tk => isRecurring(tk) || !tk.done);
+              return `<section class="card"><div class="row sp wrap"><h3>${nice(k)}</h3><div class="row"><button type="button" class="lk sm" style="min-height:32px" data-a="task" data-jdate="${k}">+ Task</button><button type="button" class="lk sm" style="min-height:32px" data-a="open" data-k="${k}">Open day</button></div></div>${ctx.S.days[k].grat ? `<p><b>One good thing:</b> ${esc(ctx.S.days[k].grat)}</p>` : ''}${ctx.S.days[k].jr ? `<p class="jr">${esc(ctx.S.days[k].jr)}</p>` : ''}${linked.length ? `<p class="xs mut">${linked.length} linked ${linked.length === 1 ? 'task' : 'tasks'}</p>` : ''}</section>`;
+            }
           )
           .join('') ||
         `<p class="empty">${ctx.q ? 'No entries match your search.' : 'Your entries will collect here.'}</p>`
@@ -38,7 +41,10 @@ const notesView = () =>
           'notes',
           [...ctx.S.notes]
             .sort((a, b) => num(b.ts) - num(a.ts))
-            .map(n => card('n' + n.id, esc(n.t || 'Untitled'), 'notebook-pen', `<p class="jr">${esc(n.b)}</p>`, edit('note', n.id, 'Edit note')))
+            .map(n => {
+              const linked = getLinkedTasks('noteId', n.id).filter(tk => isRecurring(tk) || !tk.done);
+              return card('n' + n.id, esc(n.t || 'Untitled'), 'notebook-pen', `<p class="jr">${esc(n.b)}</p><div class="row sp wrap"><button type="button" class="btn" data-a="task" data-note="${esc(n.id)}">${ic('plus')}Task</button>${linked.length ? `<span class="xs mut">${linked.length} linked ${linked.length === 1 ? 'task' : 'tasks'}</span>` : ''}</div>`, edit('note', n.id, 'Edit note'));
+            })
         )
       : '<p class="empty">Ideas, plans, things people said. Keep them here.</p>'
   }`;

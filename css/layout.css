@@ -54,6 +54,73 @@ nav button {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+nav button .nlbl {
+  flex: 1;
+}
+
+.nbadge {
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 99px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--card2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+nav button[aria-current] .nbadge {
+  background: var(--hink);
+  color: var(--hi);
+  border-color: transparent;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.gsearch {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 0 14px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mut);
+  font-size: 15px;
+  text-align: left;
+  transition: border-color 0.15s ease;
+}
+
+.gsearch:hover { border-color: var(--ink); }
+.gsearch span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gsearch kbd {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card2);
+  color: var(--mut);
+}
+
+.qcap {
+  min-height: 44px;
+  padding: 0 18px;
+  flex: none;
+}
+
 nav button:hover {
   background: var(--card2);
 }
@@ -112,7 +179,7 @@ main.swap {
   flex: 1;
 }
 
-.card > header .ic {
+.card > header > .ic {
   width: 23px;
   height: 23px;
   color: var(--acc);

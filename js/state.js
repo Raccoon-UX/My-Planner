@@ -7,9 +7,10 @@ import {
   REAL_KEY
 } from './constants.js';
 import { cl, dt, esc, gap, hm, key, mins, num, p2, plus, sum, uid } from './utils.js';
+import { isTaskDoneOn, isTaskDueOn, normalizeTask } from './tasks.js';
 
 export const blank = () => ({
-  v: 1,
+  v: 2,
   name: '',
   look: 'paper',
   cur: '₹',
@@ -90,6 +91,8 @@ export const fix = o => {
     n: l.n || 'Untitled list',
     i: Array.isArray(l.i) ? l.i : []
   }));
+  out.todos = out.todos.map(normalizeTask).filter(Boolean);
+  out.v = 2;
   return out;
 };
 
@@ -214,7 +217,12 @@ export const score = k => {
   if (on('move')) a.push(cl(Math.max(num(d.steps) / t.steps, num(d.move) / t.move)));
   if (on('study')) a.push(cl(studied(k) / t.study));
   const p = (d.top || []).filter(x => x?.t);
-  if (on('top') && p.length) a.push(p.filter(x => x.d).length / p.length);
+  const dueTasks = ctx.S.todos.filter(t => isTaskDueOn(t, k));
+  if (on('top') && (p.length || dueTasks.length)) {
+    const doneP = p.filter(x => x.d).length;
+    const doneT = dueTasks.filter(t => isTaskDoneOn(t, k)).length;
+    a.push((doneP + doneT) / (p.length + dueTasks.length));
+  }
   return a.length ? Math.round((sum(a) / a.length) * 100) : 0;
 };
 
@@ -491,12 +499,56 @@ export function sample() {
   E('Client review', '2027-06-16', '15:00', 'Work');
   E('Plan next week', '2027-01-03', '18:00', 'Personal', [0], 45);
 
-  s.todos = ['Reply to the landlord', 'Order new notebook', 'Send invoice'].map((t, i) => ({
-    id: uid(),
-    t,
-    done: i === 1 ? DEMO_TODAY : '',
-    due: DEMO_TODAY
-  }));
+  s.todos = [
+    normalizeTask({
+      id: 't1',
+      t: 'Reply to the landlord',
+      notes: 'Confirm next month rent date.',
+      due: DEMO_TODAY,
+      priority: 'high',
+      subtasks: [
+        { id: 'st1', t: 'Check bank balance', d: true },
+        { id: 'st2', t: 'Send confirmation email', d: false }
+      ],
+      pinnedDay: DEMO_TODAY,
+      createdAt: 1
+    }),
+    normalizeTask({
+      id: 't2',
+      t: 'Order new notebook',
+      done: DEMO_TODAY,
+      due: DEMO_TODAY,
+      priority: 'low',
+      createdAt: 2
+    }),
+    normalizeTask({
+      id: 't3',
+      t: 'Send invoice',
+      due: plus(DEMO_TODAY, 1),
+      priority: 'medium',
+      noteId: 'n1',
+      createdAt: 3
+    }),
+    normalizeTask({
+      id: 't4',
+      t: 'Review Statistics flashcards',
+      due: DEMO_TODAY,
+      priority: 'medium',
+      rec: { freq: 'weekdays', interval: 1, unit: 'days', days: [], until: '' },
+      doneDates: [plus(DEMO_TODAY, -1)],
+      subjectId: 's1',
+      createdAt: 4
+    }),
+    normalizeTask({
+      id: 't5',
+      t: 'Log weekly book progress',
+      due: DEMO_TODAY,
+      priority: 'low',
+      rec: { freq: 'custom', interval: 3, unit: 'days', days: [], until: '' },
+      goalId: 'g1',
+      createdAt: 5
+    })
+  ];
   s.quits = [
     { id: 'q1', n: 'Sugar in tea', since: '2027-05-26', best: 12 },
     { id: 'q2', n: 'Late-night scrolling', since: '2027-06-12', best: 9 }

@@ -1,5 +1,6 @@
 import { add, bar, card, chart, cols, edit, tick } from '../components.js';
 import { back, ctx, now, studied } from '../state.js';
+import { getLinkedTasks, isRecurring } from '../tasks.js';
 import { esc, gap, hm, ic, nice, num, sum } from '../utils.js';
 import { T } from './today.js';
 
@@ -68,6 +69,7 @@ export function renderStudy() {
     ...ctx.S.subjects.map(s => {
       const t = s.topics || [];
       const d = t.filter(x => x.d).length;
+      const linked = getLinkedTasks('subjectId', s.id).filter(tk => isRecurring(tk) || !tk.done);
       return card(
         'su' + s.id,
         esc(s.n),
@@ -76,10 +78,10 @@ export function renderStudy() {
           t
             .map(
               (x, i) =>
-                `<div class="li ${x.d ? 'done' : ''}">${tick(x.d, 'topic', `data-id="${esc(s.id)}" data-i="${i}"`, x.t)}<span class="t">${esc(x.t)}</span><button type="button" class="ib q" data-a="topicx" data-id="${esc(s.id)}" data-i="${i}" aria-label="Delete ${esc(x.t)}">${ic('x')}</button></div>`
+                `<div class="li ${x.d ? 'done' : ''}">${tick(x.d, 'topic', `data-id="${esc(s.id)}" data-i="${i}"`, x.t)}<span class="t">${esc(x.t)}</span>${!x.d ? `<button type="button" class="ib q" data-a="topic2task" data-sub="${esc(s.id)}" data-t="${esc(x.t)}" title="Create linked task" aria-label="Create task from ${esc(x.t)}">${ic('check-square')}</button>` : ''}<button type="button" class="ib q" data-a="topicx" data-id="${esc(s.id)}" data-i="${i}" aria-label="Delete ${esc(x.t)}">${ic('x')}</button></div>`
             )
             .join('') || '<p class="empty">List the chapters or topics to cover.</p>'
-        }</div>${t.length ? bar(d / t.length, 'tp' + esc(s.id)) + `<p class="sm mut">${d} of ${t.length} covered</p>` : ''}${add('nt' + esc(s.id), 'addtopic', 'Add a topic', `data-id="${esc(s.id)}"`)}`,
+        }</div>${t.length ? bar(d / t.length, 'tp' + esc(s.id)) + `<p class="sm mut">${d} of ${t.length} covered</p>` : ''}${add('nt' + esc(s.id), 'addtopic', 'Add a topic', `data-id="${esc(s.id)}"`)}<div class="row sp wrap"><button type="button" class="btn" data-a="task" data-sub="${esc(s.id)}">${ic('plus')}Task</button>${linked.length ? `<span class="xs mut">${linked.length} linked ${linked.length === 1 ? 'task' : 'tasks'}</span>` : ''}</div>`,
         edit('subject', s.id, 'Edit ' + s.n)
       );
     })

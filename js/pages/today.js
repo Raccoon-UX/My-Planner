@@ -4,6 +4,7 @@ import {
   ctx,
   day,
   eventsOn,
+  gprog,
   habs,
   hdone,
   money,
@@ -17,6 +18,7 @@ import {
   water,
   wkDays
 } from '../state.js';
+import { getTodayQueue, isRecurring, isTaskDoneOn, priorityDot, recLabel, subtaskStats } from '../tasks.js';
 import { cl, dt, esc, gap, hm, ic, mins, num, p2, plus, sum } from '../utils.js';
 
 export function renderTimer() {
@@ -75,7 +77,15 @@ export const T = {
   top() {
     const d = day(ctx.cur);
     const tp = d.top || [];
-    const td = ctx.S.todos.filter(t => (t.done ? t.done === ctx.cur : !t.due || t.due <= ctx.cur));
+    const pinnedTasks = ctx.S.todos.filter(t => t.pinnedDay === ctx.cur);
+    const td = getTodayQueue(ctx.cur).filter(t => t.pinnedDay !== ctx.cur);
+    const renderMiniTask = t => {
+      const done = isTaskDoneOn(t, ctx.cur);
+      const rec = isRecurring(t);
+      const overdue = !rec && !t.done && t.due && t.due < ctx.cur;
+      const st = subtaskStats(t);
+      return `<div class="li ${done ? 'done' : ''}">${tick(done, 'todo', `data-id="${esc(t.id)}" data-k="${ctx.cur}"`, t.t)}<span class="t">${priorityDot(t.priority)}${esc(t.t)}${overdue ? `<br><span class="xs overdue-txt">From ${esc(W3[dt(t.due).getDay()])} ${dt(t.due).getDate()} ${esc(MO[dt(t.due).getMonth()].slice(0, 3))}</span>` : rec ? `<br><span class="xs mut">${esc(recLabel(t))}</span>` : ''}${st.total ? ` <span class="xs mut">· ${st.done}/${st.total}</span>` : ''}</span>${edit('task', t.id, 'Edit ' + t.t)}</div>`;
+    };
     return card(
       'top',
       'Top three',
@@ -86,14 +96,9 @@ export const T = {
             `<div class="li ${tp[i]?.d ? 'done' : ''}">${tick(tp[i]?.d, 'topd', `data-i="${i}"`, 'Priority ' + (i + 1))}<input id="top${i}" data-top="${i}" value="${esc(tp[i]?.t)}" placeholder="${['The one that matters most', 'Then this', 'And this'][i]}" aria-label="Priority ${i + 1}"></div>`
         )
         .join('')}</div>
-      <h3>To do</h3><div>${
-        td
-          .map(
-            t =>
-              `<div class="li ${t.done ? 'done' : ''}">${tick(t.done, 'todo', `data-id="${esc(t.id)}"`, t.t)}<span class="t">${esc(t.t)}${t.due && t.due < ctx.cur && !t.done ? `<br><span class="xs mut">From ${esc(W3[dt(t.due).getDay()])} ${dt(t.due).getDate()} ${esc(MO[dt(t.due).getMonth()].slice(0, 3))}</span>` : ''}</span><button type="button" class="ib q" data-a="delr" data-l="todos" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.t)}">${ic('x')}</button></div>`
-          )
-          .join('') || '<p class="empty">All clear.</p>'
-      }</div>${add('ntodo', 'addtodo', 'Add a to-do')}`
+      ${pinnedTasks.length ? `<div class="pinned-group"><span class="xs mut">Pinned tasks</span>${pinnedTasks.map(renderMiniTask).join('')}</div>` : ''}
+      <div class="row sp" style="margin-top:2px"><h3>To do</h3><button type="button" class="lk sm" style="min-height:32px" data-a="go" data-k="tasks">All tasks</button></div>
+      <div>${td.map(renderMiniTask).join('') || '<p class="empty">All clear.</p>'}</div>${add('ntodo', 'addtodo', 'Add a to-do')}`
     );
   },
 
@@ -338,6 +343,60 @@ export const T = {
   }
 };
 
+function renderOverviewRow() {
+  // 1. Upcoming Goals (top 3 active)
+  const activeGoals = ctx.S.goals.filter(g => !g.done).slice(0, 3);
+  const goalsHtml = activeGoals.length
+    ? activeGoals
+        .map(g => {
+          const p = Math.round(gprog(g) * 100);
+          return `<div class="ov-g"><div class="row sp"><span class="t sm" style="font-weight:600">${esc(g.t)}</span><span class="xs mut">${p}%</span></div>${bar(p / 100, 'ovg' + esc(g.id))}</div>`;
+        })
+        .join('')
+    : '<p class="empty sm">No active goals yet. Set one in Goals.</p>';
+
+  // 2. This Week (focus / score mini bar chart)
+  const ks = wkDays(ctx.cur);
+  const weekStudy = sum(ks.map(studied));
+  const useStudy = weekStudy > 0;
+  const vals = ks.map(k => (useStudy ? studied(k) : score(k)));
+  const maxVal = Math.max(1, ...vals);
+  const weekHtml = `<div class="row sp"><span class="n" style="font-size:24px">${useStudy ? hm(weekStudy) : Math.round(sum(vals) / 7) + '%'}</span><span class="xs mut">${useStudy ? 'Focus time' : 'Avg score'}</span></div>
+    <div class="ov-bars" role="img" aria-label="${useStudy ? 'Weekly focus minutes' : 'Weekly day score'}">${ks
+      .map((k, i) => {
+        const pct = Math.max(vals[i] ? 10 : 4, Math.round((vals[i] / maxVal) * 100));
+        return `<div class="ov-b ${k === ctx.cur ? 'on' : ''}" title="${W3[dt(k).getDay()]}: ${useStudy ? hm(vals[i]) : vals[i] + '%'}"><i style="height:${pct}%"></i><span>${W3[dt(k).getDay()][0]}</span></div>`;
+      })
+      .join('')}</div>`;
+
+  // 3. Finances (current month spend vs budget ring)
+  const ym = ctx.cur.slice(0, 7);
+  const mTx = ctx.S.tx.filter(t => t.d.startsWith(ym));
+  const spent = sum(mTx.filter(t => t.k !== 'in').map(t => num(t.a)));
+  const totalBudget = sum(Object.values(ctx.S.budgets).map(v => num(v)));
+  const ratio = totalBudget > 0 ? cl(spent / totalBudget) : 0;
+  const pct = totalBudget > 0 ? Math.round((spent / totalBudget) * 100) : 0;
+  const finHtml = `<div class="ov-fin">
+    <div class="gr">
+      <div class="n" style="font-size:26px">${money(spent)}</div>
+      <p class="xs mut">${totalBudget > 0 ? `of ${money(totalBudget)} budget` : 'spent this month'}</p>
+    </div>
+    <div class="ov-ring" role="img" aria-label="${totalBudget > 0 ? pct + '% of monthly budget spent' : 'Monthly spending'}">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="26"/>
+        <circle cx="32" cy="32" r="26" pathLength="100" style="--v:${ratio};${ratio ? '' : 'opacity:0'}"/>
+      </svg>
+      <span class="xs" style="font-weight:700">${totalBudget > 0 ? pct + '%' : '—'}</span>
+    </div>
+  </div>`;
+
+  return `<div class="g3 ov-row">
+    ${card('ov-goals', 'Upcoming Goals', 'target', goalsHtml, `<button type="button" class="lk sm" style="min-height:32px" data-a="go" data-k="goals">See all</button>`)}
+    ${card('ov-week', 'This Week', 'activity', weekHtml, `<button type="button" class="lk sm" style="min-height:32px" data-a="go" data-k="week">Calendar</button>`)}
+    ${card('ov-fin', 'Finances', 'wallet', finHtml, `<button type="button" class="lk sm" style="min-height:32px" data-a="go" data-k="money">Details</button>`)}
+  </div>`;
+}
+
 export function renderToday() {
   const sc = score(ctx.cur);
   const h = new Date().getHours();
@@ -372,5 +431,6 @@ export function renderToday() {
     <button type="button" class="ib" data-a="goto" data-k="${plus(ctx.cur, 7)}" aria-label="Next week">${ic('chevron-right')}</button>
   </div>
   ${quick()}
+  ${ctx.S.off.overview ? '' : renderOverviewRow()}
   ${visibleCards.length ? cols('today', visibleCards.map(c => T[c]())) : `<section class="card"><p class="empty">All Today cards are hidden. Turn some back on in Me.</p><button type="button" class="btn p" style="justify-self:start" data-a="go" data-k="me">Open Me settings</button></section>`}`;
 }
