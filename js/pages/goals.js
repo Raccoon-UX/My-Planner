@@ -1,6 +1,7 @@
 import { bar, card, cols, edit, tabs, tick } from '../components.js';
 import { AC, AREAS, GOAL_IDEAS, TINY_WHEEL } from '../constants.js';
 import { ctx, gprog } from '../state.js';
+import { getLinkedTasks, isRecurring } from '../tasks.js';
 import { esc, ic, num, sum } from '../utils.js';
 
 function goalsList() {
@@ -17,6 +18,7 @@ function goalsList() {
     [
       ...gs.map(g => {
         const p = gprog(g);
+        const linked = getLinkedTasks('goalId', g.id).filter(t => isRecurring(t) || !t.done);
         return card(
           'g' + g.id,
           esc(g.t),
@@ -30,11 +32,11 @@ function goalsList() {
               ? `<div>${g.steps
                   .map(
                     (s, i) =>
-                      `<div class="li ${s.d ? 'done' : ''}">${tick(s.d, 'gstep', `data-id="${esc(g.id)}" data-i="${i}"`, s.t)}<span class="t">${esc(s.t)}</span></div>`
+                      `<div class="li ${s.d ? 'done' : ''}">${tick(s.d, 'gstep', `data-id="${esc(g.id)}" data-i="${i}"`, s.t)}<span class="t">${esc(s.t)}</span>${!s.d ? `<button type="button" class="ib q" data-a="step2task" data-goal="${esc(g.id)}" data-t="${esc(s.t)}" title="Create linked task" aria-label="Create task from ${esc(s.t)}">${ic('check-square')}</button>` : ''}</div>`
                   )
                   .join('')}</div>`
               : ''
-          }<div class="acts"><button type="button" class="btn ${g.done ? '' : 'p'}" data-a="gdone" data-id="${esc(g.id)}">${g.done ? 'Reopen' : 'Mark as done'}</button></div>`,
+          }<div class="row sp wrap"><div class="acts"><button type="button" class="btn ${g.done ? '' : 'p'}" data-a="gdone" data-id="${esc(g.id)}">${g.done ? 'Reopen' : 'Mark as done'}</button><button type="button" class="btn" data-a="task" data-goal="${esc(g.id)}">${ic('plus')}Task</button></div>${linked.length ? `<span class="xs mut">${linked.length} linked ${linked.length === 1 ? 'task' : 'tasks'}</span>` : ''}</div>`,
           edit('goal', g.id, 'Edit ' + g.t)
         );
       }),

@@ -15,6 +15,7 @@ import {
   wkStart
 } from '../state.js';
 import { cl, dt, esc, gap, hm, ic, key, mins, nice, num, p2, plus, sum } from '../utils.js';
+import { getTasksDueOn, isTaskDoneOn } from '../tasks.js';
 
 function lay(es) {
   const a = es
@@ -62,6 +63,11 @@ function weekGrid(ks) {
               e =>
                 `<button type="button" class="ev f" style="--c:${CATS[e.cat] || '#fff'}" ${open(e)} data-k="${k}">${esc((e.time ? e.time + ' ' : '') + e.t)}</button>`
             )
+            .join('')}${getTasksDueOn(k)
+            .map(
+              t =>
+                `<button type="button" class="ev f tchip ${isTaskDoneOn(t, k) ? 'done' : ''}" data-a="todo" data-id="${esc(t.id)}" data-k="${k}" title="Toggle task: ${esc(t.t)}">${ic(isTaskDoneOn(t, k) ? 'check' : 'check-square')} ${esc(t.t)}</button>`
+            )
             .join('')}</div>`
       )
       .join('')}
@@ -106,10 +112,13 @@ function monthGrid() {
     ${Array.from({ length: n }, (_, i) => {
       const k = plus(s, i);
       const e = eventsOn(k);
-      return `<button type="button" class="c ${k.slice(0, 7) === f.slice(0, 7) ? '' : 'o'} ${k === todayKey ? 'on' : ''}" data-a="open" data-k="${k}" aria-label="${nice(k)}, ${e.length} events"><b>${+k.slice(8)}</b>${e
-        .slice(0, 3)
-        .map(x => `<span style="--c:${CATS[x.cat] || '#fff'}">${esc(x.t)}</span>`)
-        .join('')}${e.length > 3 ? `<small class="xs mut">+${e.length - 3}</small>` : ''}</button>`;
+      const ts = getTasksDueOn(k);
+      const items = [
+        ...e.slice(0, 2).map(x => `<span style="--c:${CATS[x.cat] || '#fff'}">${esc(x.t)}</span>`),
+        ...ts.slice(0, Math.max(0, 3 - Math.min(2, e.length))).map(t => `<span class="mtask ${isTaskDoneOn(t, k) ? 'done' : ''}">${esc(t.t)}</span>`)
+      ];
+      const total = e.length + ts.length;
+      return `<button type="button" class="c ${k.slice(0, 7) === f.slice(0, 7) ? '' : 'o'} ${k === todayKey ? 'on' : ''}" data-a="open" data-k="${k}" aria-label="${nice(k)}, ${e.length} events, ${ts.length} tasks"><b>${+k.slice(8)}</b>${items.join('')}${total > items.length ? `<small class="xs mut">+${total - items.length}</small>` : ''}</button>`;
     }).join('')}
   </div>`;
 }

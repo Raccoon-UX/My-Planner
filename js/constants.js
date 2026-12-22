@@ -4,6 +4,7 @@ export const IC = {
   "award": '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" /> <circle cx="12" cy="8" r="6" />',
   "book-open": '<path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />',
   "calendar": '<path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" />',
+  "check-square": '<rect x="3" y="3" width="18" height="18" rx="4" /> <path d="m8 12 2.8 2.8L16 9" />',
   "check": '<path d="M20 6 9 17l-5-5" />',
   "chevron-left": '<path d="m15 18-6-6 6-6" />',
   "chevron-right": '<path d="m9 18 6-6-6-6" />',
@@ -22,6 +23,9 @@ export const IC = {
   "menu": '<path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" />',
   "minus": '<path d="M5 12h14" />',
   "moon": '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />',
+  "pin": '<path d="M12 17v5" /> <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />',
+  "search": '<circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" />',
+  "skip-forward": '<polygon points="5 4 15 12 5 20 5 4" /> <line x1="19" x2="19" y1="5" y2="19" />',
   "notebook-pen": '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /> <path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />',
   "palette": '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" /> <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />',
   "pause": '<rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" />',
@@ -97,6 +101,7 @@ export const CARDS = {
 
 export const VIEWS = {
   today: ['Today', 'sun'],
+  tasks: ['Tasks', 'check-square'],
   week: ['Calendar', 'calendar'],
   goals: ['Goals', 'target'],
   habits: ['Habits', 'repeat'],
@@ -107,6 +112,24 @@ export const VIEWS = {
   year: ['My year', 'sparkles'],
   me: ['Me', 'user']
 };
+
+export const MOBILE_PRIMARY = ['today', 'tasks', 'week', 'goals'];
+
+export const PRIORITIES = {
+  high: { label: 'High', color: '#e5484d', rank: 0 },
+  medium: { label: 'Medium', color: '#f5a623', rank: 1 },
+  low: { label: 'Low', color: '#3b82f6', rank: 2 },
+  none: { label: 'None', color: 'transparent', rank: 3 }
+};
+
+export const REC_FREQS = [
+  ['', 'Does not repeat'],
+  ['daily', 'Every day'],
+  ['weekdays', 'Weekdays (Mon–Fri)'],
+  ['weekly', 'Weekly on selected days'],
+  ['monthly', 'Monthly'],
+  ['custom', 'Custom interval']
+];
 
 export const TGF = [
   ['water', 'Water (ml)', 50],

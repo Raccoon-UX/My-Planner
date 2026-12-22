@@ -643,3 +643,282 @@ input[type=range]::-moz-range-thumb {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Phase 1: Overview row, Tasks, Calendar tasks, Global search */
+.ov-row {
+  margin-bottom: 16px;
+}
+
+.ov-g {
+  display: grid;
+  gap: 5px;
+}
+
+.ov-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+  height: 76px;
+  padding-top: 6px;
+}
+
+.ov-b {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.ov-b i {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  min-height: 6px;
+}
+
+.ov-b.on i {
+  background: var(--hi);
+  border-color: var(--hi);
+}
+
+.ov-b span {
+  font-size: 12px;
+  color: var(--mut);
+  font-weight: 600;
+}
+
+.ov-fin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ov-ring {
+  width: 64px;
+  height: 64px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ov-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ov-ring circle {
+  fill: none;
+  stroke-width: 7;
+  stroke: var(--card2);
+}
+
+.ov-ring circle + circle {
+  stroke: var(--hi);
+  stroke-linecap: round;
+  stroke-dasharray: calc(var(--v) * 100) 100;
+}
+
+.pdot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--p);
+  margin-right: 7px;
+  vertical-align: middle;
+  flex: none;
+}
+
+.pchip {
+  display: inline-flex;
+  align-items: center;
+}
+
+.titem {
+  border-top: 1px solid var(--line);
+}
+
+.titem:first-child {
+  border-top: 0;
+}
+
+.titem .li {
+  border-top: 0;
+}
+
+.titem.done .t {
+  text-decoration: line-through;
+  color: var(--mut);
+}
+
+.trow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--card2);
+  color: var(--mut);
+}
+
+.tag .ic {
+  width: 12px;
+  height: 12px;
+  vertical-align: 0;
+}
+
+.tag.overdue, .overdue-txt {
+  color: #b42318;
+}
+
+body:not([data-look=paper]):not([data-look=blush]) .tag.overdue,
+body:not([data-look=paper]):not([data-look=blush]) .overdue-txt {
+  color: #ffaaa3;
+}
+
+.tag.overdue {
+  border-color: currentColor;
+}
+
+.tag.linkbtn:hover, .tag.linkchip:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.sublist {
+  padding: 0 12px 10px 44px;
+  display: grid;
+  gap: 2px;
+}
+
+.subli {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.subli.done .t {
+  text-decoration: line-through;
+  color: var(--mut);
+}
+
+.pinned-group {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--card2);
+  border: 1px solid var(--line);
+}
+
+.ib.q.pinned {
+  color: var(--warm);
+}
+
+.ev.tchip {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px dashed var(--line);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ev.tchip .ic {
+  width: 12px;
+  height: 12px;
+  vertical-align: 0;
+}
+
+.ev.tchip.done {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.mon .c span.mtask {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px dashed var(--line);
+}
+
+.mon .c span.mtask.done {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.slist {
+  display: grid;
+  gap: 4px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.sres {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  text-align: left;
+  width: 100%;
+}
+
+.sres:hover, .sres.on {
+  background: var(--card2);
+  border-color: var(--line);
+}
+
+.sbadge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+
+@media (max-width: 900px) {
+  .gsearch kbd { display: none; }
+  nav button .nbadge {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    min-width: 18px;
+    height: 18px;
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  nav button { position: relative; }
+}
+
+@media (max-width: 640px) {
+  .gsearch span { font-size: 14px; }
+  .qcap span { display: none; }
+  .qcap { width: 44px; padding: 0; }
+}

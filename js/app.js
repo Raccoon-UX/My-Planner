@@ -10,7 +10,10 @@ import {
   H0,
   HABIT_IDEAS,
   LOOKS,
+  MOBILE_PRIMARY,
+  PRIORITIES,
   REAL_KEY,
+  REC_FREQS,
   SPEND,
   TGF,
   VIEWS,
@@ -23,10 +26,12 @@ import { renderHealth } from './pages/health.js';
 import { renderJournal } from './pages/journal.js';
 import { renderMe } from './pages/me.js';
 import { renderMoney } from './pages/money.js';
+import { renderTasks } from './pages/tasks.js';
 import { renderToday, T } from './pages/today.js';
 import { renderStudy } from './pages/study.js';
 import { renderYear } from './pages/year.js';
 import { parseQuick } from './quickadd.js';
+import { renderSearchResults } from './search.js';
 import {
   blank,
   ctx,
@@ -44,6 +49,14 @@ import {
   water,
   wkStart
 } from './state.js';
+import {
+  clearDanglingLinks,
+  isRecurring,
+  normalizeTask,
+  skipTaskOn,
+  taskBadgeCount,
+  toggleTaskOn
+} from './tasks.js';
 import {
   $,
   $$,
@@ -66,6 +79,7 @@ import {
 
 const PAGES = {
   today: renderToday,
+  tasks: renderTasks,
   week: renderCalendar,
   goals: renderGoals,
   habits: renderHabits,
@@ -131,16 +145,22 @@ function render(keep = true) {
   syncTheme();
 
   const hide = k => ctx.S.off[k] && (k === 'study' || k === 'money');
+  const badge = taskBadgeCount(now());
   $('#nav').innerHTML =
     `<div class="logo">2027<small>${esc(ctx.S.name ? ctx.S.name + "'s planner" : 'My planner')}</small></div>` +
     Object.entries(VIEWS)
       .filter(([k]) => !hide(k))
       .map(
         ([k, [l, i]]) =>
-          `<button type="button" data-a="go" data-k="${k}" class="${['today', 'week', 'goals', 'habits'].includes(k) ? '' : 'x'}" ${k === ctx.view ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`
+          `<button type="button" data-a="go" data-k="${k}" class="${MOBILE_PRIMARY.includes(k) ? '' : 'x'}" ${k === ctx.view ? 'aria-current="page"' : ''}>${ic(i)}<span class="nlbl">${l}</span>${k === 'tasks' && badge ? `<span class="nbadge" aria-label="${badge} open tasks">${badge}</span>` : ''}</button>`
       )
       .join('') +
-    `<button type="button" id="more" data-a="more" ${['today', 'week', 'goals', 'habits'].includes(ctx.view) ? '' : 'aria-current="page"'}>${ic('menu')}More</button>`;
+    `<button type="button" id="more" data-a="more" ${MOBILE_PRIMARY.includes(ctx.view) ? '' : 'aria-current="page"'}>${ic('menu')}More</button>`;
+
+  const topbar = $('#topbar');
+  if (topbar) {
+    topbar.innerHTML = `<button type="button" class="gsearch" data-a="gsearch" aria-label="Search anything">${ic('search')}<span>Search anything… tasks, events, notes, goals</span><kbd>Ctrl K</kbd></button><button type="button" class="btn p qcap" data-a="capture">${ic('plus')}<span>New</span></button>`;
+  }
 
   const backupOverdue =
     !ctx.demo &&
@@ -450,14 +470,80 @@ const A = {
   more: () => {
     dlg.className = '';
     dlg.innerHTML = `<div class="stack"><h2 style="font-size:26px">More</h2><div class="g2" style="grid-template-columns:1fr 1fr;gap:10px">${Object.entries(VIEWS)
-      .slice(4)
-      .filter(([k]) => !(ctx.S.off[k] && (k === 'study' || k === 'money')))
+      .filter(([k]) => !MOBILE_PRIMARY.includes(k) && !(ctx.S.off[k] && (k === 'study' || k === 'money')))
       .map(
         ([k, [l, i]]) =>
           `<button type="button" class="btn" style="min-height:62px" data-a="go" data-k="${k}">${ic(i)}${l}</button>`
       )
       .join('')}</div><button type="button" class="btn" data-a="close">Close</button></div>`;
     dlg.showModal();
+  },
+  gsearch: () => openGlobalSearch(),
+  capture: () => openQuickCapture(),
+  srchgo: d => {
+    if (dlg.open) dlg.close();
+    if (d.tab) ctx.tab[d.view] = d.tab;
+    if (d.date && d.view === 'today') ctx.cur = d.date;
+    if (d.date && d.view === 'week') ctx.cur = d.date;
+    if (d.mon && d.view === 'money') ctx.mon = d.mon;
+    if (d.type === 'Task' && d.id) {
+      go('tasks');
+      A.task({ id: d.id });
+      return;
+    }
+    go(d.view || 'today');
+  },
+  tprio: d => {
+    ctx.tab.taskPrio = d.k;
+    render();
+  },
+  texpand: d => {
+    ctx.tab.expTask = ctx.tab.expTask === d.id ? '' : d.id;
+    render();
+  },
+  subtick: d => {
+    const t = ctx.S.todos.find(x => x.id === d.id);
+    if (!t?.subtasks?.[d.i]) return;
+    t.subtasks[d.i].d = !t.subtasks[d.i].d;
+    up();
+  },
+  tskip: d => {
+    const t = ctx.S.todos.find(x => x.id === d.id);
+    if (!t || !isRecurring(t)) return;
+    const snap = JSON.stringify(ctx.S);
+    skipTaskOn(t, d.k || now());
+    up();
+    toast(`Skipped ${t.t} for ${nice(d.k || now())}.`, () => {
+      ctx.S = fix(JSON.parse(snap));
+      up();
+    });
+  },
+  tpin: d => {
+    const t = ctx.S.todos.find(x => x.id === d.id);
+    if (!t) return;
+    const todayKey = now();
+    t.pinnedDay = t.pinnedDay === todayKey ? '' : todayKey;
+    up();
+    toast(t.pinnedDay ? 'Pinned to Today.' : 'Unpinned from Today.');
+  },
+  task: d => openTaskDialog(d),
+  step2task: d => {
+    const exists = ctx.S.todos.find(x => x.goalId === d.goal && x.t === d.t && !x.done);
+    if (exists) {
+      toast('Already linked as a task.');
+      openTaskDialog({ id: exists.id });
+      return;
+    }
+    openTaskDialog({ preTitle: d.t, goal: d.goal });
+  },
+  topic2task: d => {
+    const exists = ctx.S.todos.find(x => x.subjectId === d.sub && x.t === d.t && !x.done);
+    if (exists) {
+      toast('Already linked as a task.');
+      openTaskDialog({ id: exists.id });
+      return;
+    }
+    openTaskDialog({ preTitle: d.t, sub: d.sub });
   },
   close: () => dlg.close(),
   dlgdel: () => ondel?.(),
@@ -520,7 +606,7 @@ const A = {
   todo: d => {
     const t = ctx.S.todos.find(x => x.id === d.id);
     if (!t) return;
-    t.done = t.done ? '' : ctx.cur;
+    toggleTaskOn(t, d.k || ctx.cur);
     up();
   },
   delr: d =>
@@ -724,30 +810,43 @@ const A = {
         })
     );
   },
-  goal: crud(
-    'goals',
-    'goal',
-    () => [
-      ['t', 'Goal', 'text', 1],
-      ['area', 'Part of life', 'select', AREAS],
-      ['q', 'When', 'select', ['All year', 'Q1', 'Q2', 'Q3', 'Q4']],
-      ['why', 'Why it matters', 'area'],
-      ['goal', 'Number to reach (optional)', 'number'],
-      ['unit', 'Of what? books, km, months'],
-      ['steps', 'Steps, one per line', 'area']
-    ],
-    () => ({ area: 'Growth', q: 'All year' }),
-    g => ({ ...g, steps: (g.steps || []).map(s => s.t).join('\n') }),
-    (r, o) => ({
-      ...r,
-      now: num(o?.now),
-      steps: r.steps
-        .split('\n')
-        .map(s => s.trim())
-        .filter(Boolean)
-        .map(t => ({ t, d: !!o?.steps?.find(s => s.t === t)?.d }))
-    })
-  ),
+  goal: d => {
+    const o = d.id && ctx.S.goals.find(x => x.id === d.id);
+    form(
+      o ? 'Edit goal' : 'New goal',
+      [
+        ['t', 'Goal', 'text', 1],
+        ['area', 'Part of life', 'select', AREAS],
+        ['q', 'When', 'select', ['All year', 'Q1', 'Q2', 'Q3', 'Q4']],
+        ['why', 'Why it matters', 'area'],
+        ['goal', 'Number to reach (optional)', 'number'],
+        ['unit', 'Of what? books, km, months'],
+        ['steps', 'Steps, one per line', 'area']
+      ],
+      o ? { ...o, steps: (o.steps || []).map(s => s.t).join('\n') } : { area: 'Growth', q: 'All year' },
+      r => {
+        const next = {
+          ...r,
+          now: num(o?.now),
+          steps: r.steps
+            .split('\n')
+            .map(s => s.trim())
+            .filter(Boolean)
+            .map(t => ({ t, d: !!o?.steps?.find(s => s.t === t)?.d }))
+        };
+        if (o) Object.assign(o, next);
+        else ctx.S.goals.push({ id: uid(), ...next });
+      },
+      o &&
+        (() => {
+          dlg.close();
+          del('Goal deleted.', () => {
+            ctx.S.goals = ctx.S.goals.filter(x => x !== o);
+            clearDanglingLinks('goalId', o.id);
+          });
+        })
+    );
+  },
   gnow: d => {
     const g = ctx.S.goals.find(x => x.id === d.id);
     if (!g) return;
@@ -781,7 +880,26 @@ const A = {
     del('Deleted.', () => {
       ctx.S.weeks[wkStart(ctx.cur)]?.g?.splice(+d.i, 1);
     }),
-  subject: crud('subjects', 'subject', () => [['n', 'Subject', 'text', 1]], () => ({})),
+  subject: d => {
+    const o = d.id && ctx.S.subjects.find(x => x.id === d.id);
+    form(
+      o ? 'Edit subject' : 'New subject',
+      [['n', 'Subject', 'text', 1]],
+      o ? { ...o } : {},
+      r => {
+        if (o) Object.assign(o, r);
+        else ctx.S.subjects.push({ id: uid(), topics: [], ...r });
+      },
+      o &&
+        (() => {
+          dlg.close();
+          del('Subject deleted.', () => {
+            ctx.S.subjects = ctx.S.subjects.filter(x => x !== o);
+            clearDanglingLinks('subjectId', o.id);
+          });
+        })
+    );
+  },
   exam: crud(
     'exams',
     'exam or deadline',
@@ -858,17 +976,29 @@ const A = {
     ctx.S.paid[k] = ctx.S.paid[k] ? 0 : 1;
     up();
   },
-  note: crud(
-    'notes',
-    'note',
-    () => [
-      ['t', 'Title'],
-      ['b', 'Note', 'area']
-    ],
-    () => ({}),
-    x => x,
-    r => ({ ...r, ts: Date.now() })
-  ),
+  note: d => {
+    const o = d.id && ctx.S.notes.find(x => x.id === d.id);
+    form(
+      o ? 'Edit note' : 'New note',
+      [
+        ['t', 'Title'],
+        ['b', 'Note', 'area']
+      ],
+      o ? { ...o } : {},
+      r => {
+        if (o) Object.assign(o, { ...r, ts: Date.now() });
+        else ctx.S.notes.push({ id: uid(), ...r, ts: Date.now() });
+      },
+      o &&
+        (() => {
+          dlg.close();
+          del('Note deleted.', () => {
+            ctx.S.notes = ctx.S.notes.filter(x => x !== o);
+            clearDanglingLinks('noteId', o.id);
+          });
+        })
+    );
+  },
   list: crud(
     'lists',
     'list',
@@ -1021,6 +1151,30 @@ const A = {
 
 /* Form submissions */
 const SUB = {
+  addtodo(f) {
+    const v = f.t.value.trim();
+    if (v) {
+      ctx.S.todos.push(normalizeTask({ id: uid(), t: v, due: ctx.cur, createdAt: Date.now() }));
+      f.t.value = '';
+      up();
+    }
+  },
+  addtask(f) {
+    const v = f.t.value.trim();
+    if (!v) return;
+    const mode = f.dataset.mode || 'today';
+    const task = normalizeTask({
+      id: uid(),
+      t: v,
+      due: mode === 'inbox' ? '' : now(),
+      rec: mode === 'recurring' ? { freq: 'daily', interval: 1, unit: 'days', days: [], until: '' } : null,
+      createdAt: Date.now()
+    });
+    if (task) ctx.S.todos.push(task);
+    f.t.value = '';
+    up();
+    toast(mode === 'inbox' ? 'Added to Inbox.' : 'Task added.');
+  },
   quick(f) {
     const i = f.t;
     const v = i.value.trim();
@@ -1030,24 +1184,18 @@ const SUB = {
       ctx.S.events.push(e);
       const where = `${e.yearly ? 'Every year, ' : ''}${e.rep.length ? 'weekly from ' : ''}${nice(e.d)}${e.time ? ' at ' + e.time : ''}`;
       i.value = '';
+      if (dlg.open && f.closest('#dlg')) dlg.close();
       up();
       toast(`${e.t}: ${where}.`, () => {
         ctx.S.events = ctx.S.events.filter(x => x.id !== e.id);
         up();
       });
     } else {
-      ctx.S.todos.push({ id: uid(), t: v, done: '', due: ctx.cur });
+      ctx.S.todos.push(normalizeTask({ id: uid(), t: v, due: ctx.cur, createdAt: Date.now() }));
       i.value = '';
+      if (dlg.open && f.closest('#dlg')) dlg.close();
       up();
-      toast('Added to your to-dos.');
-    }
-  },
-  addtodo(f) {
-    const v = f.t.value.trim();
-    if (v) {
-      ctx.S.todos.push({ id: uid(), t: v, done: '', due: ctx.cur });
-      f.t.value = '';
-      up();
+      toast('Added to your tasks.');
     }
   },
   addwg(f) {
@@ -1143,6 +1291,11 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openGlobalSearch();
+    return;
+  }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.tagName === 'path' && e.target.dataset.a) {
     e.preventDefault();
     A[e.target.dataset.a]?.(e.target.dataset, e.target);
@@ -1327,6 +1480,204 @@ addEventListener('pagehide', store);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) store();
 });
+
+function openGlobalSearch() {
+  dlg.className = 'wide';
+  dlg.innerHTML = `<div class="stack">
+    <div class="row sp">
+      <h2 style="font-size:24px">Search everything</h2>
+      <button type="button" class="ib q" data-a="close" aria-label="Close search">${ic('x')}</button>
+    </div>
+    <input id="gsq" type="search" placeholder="Tasks, events, goals, habits, notes, journal, money…" aria-label="Global search" autocomplete="off">
+    <div id="gslist" class="slist">${renderSearchResults('')}</div>
+  </div>`;
+  dlg.showModal();
+  const input = $('#gsq', dlg);
+  input.focus();
+  input.oninput = () => {
+    $('#gslist', dlg).innerHTML = renderSearchResults(input.value);
+  };
+  input.onkeydown = ev => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      dlg.close();
+      return;
+    }
+    const items = $$('.sres', dlg);
+    if (!items.length) return;
+    let idx = items.findIndex(el => el.classList.contains('on'));
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      idx = (idx + 1) % items.length;
+      items.forEach((el, i) => el.classList.toggle('on', i === idx));
+      items[idx].scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      idx = (idx - 1 + items.length) % items.length;
+      items.forEach((el, i) => el.classList.toggle('on', i === idx));
+      items[idx].scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'Enter' && idx >= 0) {
+      ev.preventDefault();
+      items[idx].click();
+    }
+  };
+}
+
+function openQuickCapture() {
+  dlg.className = '';
+  dlg.innerHTML = `<div class="stack">
+    <div class="row sp">
+      <h2 style="font-size:26px">Quick capture</h2>
+      <button type="button" class="ib q" data-a="close" aria-label="Close">${ic('x')}</button>
+    </div>
+    <div class="g2" style="grid-template-columns:1fr 1fr;gap:10px">
+      <button type="button" class="btn p" style="min-height:58px" data-a="capact" data-t="task">${ic('check-square')}Task</button>
+      <button type="button" class="btn" style="min-height:58px" data-a="capact" data-t="event">${ic('calendar')}Event</button>
+      <button type="button" class="btn" style="min-height:58px" data-a="capact" data-t="note">${ic('notebook-pen')}Note</button>
+      <button type="button" class="btn" style="min-height:58px" data-a="capact" data-t="tx">${ic('wallet')}Expense</button>
+      <button type="button" class="btn" style="min-height:58px" data-a="capact" data-t="goal">${ic('target')}Goal</button>
+      <button type="button" class="btn" style="min-height:58px" data-a="capact" data-t="habit">${ic('repeat')}Habit</button>
+    </div>
+    <form class="qa" style="margin:4px 0 0" data-s="quick">
+      <input name="t" placeholder="Or type: dentist tue 4pm" aria-label="Quick add sentence" autocomplete="off">
+      <button type="submit" class="btn p">Add</button>
+    </form>
+  </div>`;
+  A.capact = d => {
+    dlg.close();
+    A[d.t]?.({});
+  };
+  dlg.showModal();
+  $('input', dlg)?.focus();
+}
+
+function openTaskDialog(d = {}) {
+  const o = d.id && ctx.S.todos.find(x => x.id === d.id);
+  const rec = o?.rec || (d.rec ? { freq: 'daily', interval: 1, unit: 'days', days: [], until: '' } : null);
+  const defaultDue = o ? o.due : d.inbox ? '' : now();
+  const goalOpts = [['', 'No goal'], ...ctx.S.goals.map(g => [g.id, g.t])];
+  const subOpts = [['', 'No subject'], ...ctx.S.subjects.map(s => [s.id, s.n])];
+  const noteOpts = [['', 'No note'], ...ctx.S.notes.map(n => [n.id, n.t || 'Untitled note'])];
+  const jKeys = Object.keys(ctx.S.days)
+    .filter(k => ctx.S.days[k].jr || ctx.S.days[k].grat)
+    .sort()
+    .reverse()
+    .slice(0, 30);
+  const jOpts = [['', 'No journal entry'], ...jKeys.map(k => [k, nice(k)])];
+  const existingDays = rec?.days || [];
+
+  dlg.className = 'wide';
+  dlg.innerHTML = `<form data-s="dlg">
+    <h2 style="font-size:26px">${o ? 'Edit task' : 'New task'}</h2>
+    <label>Task<input id="f_t" type="text" required value="${esc(o ? o.t : d.preTitle || '')}" placeholder="What needs to get done?"></label>
+    <div class="times">
+      <label>Due date<input id="f_due" type="date" value="${esc(defaultDue)}"></label>
+      <label>Time (optional)<input id="f_time" type="time" value="${esc(o?.time || '')}"></label>
+    </div>
+    <div class="times">
+      <label>Priority${sel('f_prio', Object.entries(PRIORITIES).map(([k, v]) => [k, v.label]), o?.priority || 'none')}</label>
+      <label>Repeat${sel('f_freq', REC_FREQS, rec?.freq || '')}</label>
+    </div>
+    <div id="rec_opts" class="stack" style="gap:10px;${rec?.freq ? '' : 'display:none'}">
+      <div id="rec_custom" class="times" style="${rec?.freq === 'custom' ? '' : 'display:none'}">
+        <label>Every<input id="f_rint" type="number" min="1" max="365" value="${num(rec?.interval, 1)}"></label>
+        <label>Unit${sel('f_runit', [['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']], rec?.unit || 'days')}</label>
+      </div>
+      <div id="rec_days" class="f" style="${rec?.freq === 'weekly' || (rec?.freq === 'custom' && rec?.unit === 'weeks') ? '' : 'display:none'}">
+        On these days
+        <div class="acts" data-days="rdays">${[1, 2, 3, 4, 5, 6, 0]
+          .map(
+            wd =>
+              `<button type="button" class="chip" data-a="dayt" data-n="${wd}" aria-pressed="${existingDays.includes(wd)}">${W3[wd]}</button>`
+          )
+          .join('')}</div>
+      </div>
+      <label>End date (optional)<input id="f_runtil" type="date" value="${esc(rec?.until || '')}"></label>
+    </div>
+    <label>Subtasks, one per line<textarea id="f_subtasks" style="min-height:70px" placeholder="Break this task into steps">${esc((o?.subtasks || []).map(s => s.t).join('\n'))}</textarea></label>
+    <label>Notes<textarea id="f_notes" style="min-height:60px" placeholder="Extra details or context">${esc(o?.notes || '')}</textarea></label>
+    <div class="g2" style="gap:10px">
+      <label>Link to Goal${sel('f_goal', goalOpts, o ? o.goalId : d.goal || '')}</label>
+      <label>Link to Study Subject${sel('f_sub', subOpts, o ? o.subjectId : d.sub || '')}</label>
+      <label>Link to Note${sel('f_note', noteOpts, o ? o.noteId : d.note || '')}</label>
+      <label>Link to Journal day${sel('f_jdate', jOpts, o ? o.journalDate : d.jdate || '')}</label>
+    </div>
+    <div class="row sp wrap">
+      <span>${o ? '<button type="button" class="btn" data-a="dlgdel">Delete</button>' : ''}</span>
+      <span class="row"><button type="button" class="btn" data-a="close">Cancel</button><button type="submit" class="btn p">Save</button></span>
+    </div>
+  </form>`;
+
+  const syncRecUI = () => {
+    const freq = $('#f_freq', dlg).value;
+    const unit = $('#f_runit', dlg).value;
+    $('#rec_opts', dlg).style.display = freq ? '' : 'none';
+    $('#rec_custom', dlg).style.display = freq === 'custom' ? '' : 'none';
+    $('#rec_days', dlg).style.display = freq === 'weekly' || (freq === 'custom' && unit === 'weeks') ? '' : 'none';
+  };
+  $('#f_freq', dlg).onchange = syncRecUI;
+  $('#f_runit', dlg).onchange = syncRecUI;
+
+  onsave = () => {
+    const title = $('#f_t', dlg).value.trim();
+    if (!title) return;
+    const freq = $('#f_freq', dlg).value;
+    const dueVal = $('#f_due', dlg).value;
+    const recVal = freq
+      ? {
+          freq,
+          interval: Math.max(1, Math.round(num($('#f_rint', dlg).value, 1))),
+          unit: $('#f_runit', dlg).value,
+          days: $$('[data-days="rdays"] [aria-pressed=true]', dlg).map(b => +b.dataset.n),
+          until: $('#f_runtil', dlg).value
+        }
+      : null;
+    const subtasks = $('#f_subtasks', dlg).value
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean)
+      .map(t => {
+        const prev = o?.subtasks?.find(x => x.t === t);
+        return { id: prev?.id || uid(), t, d: !!prev?.d };
+      });
+
+    const next = normalizeTask({
+      id: o?.id || uid(),
+      t: title,
+      notes: $('#f_notes', dlg).value.trim(),
+      done: recVal ? '' : o?.done || '',
+      due: recVal && !dueVal ? now() : dueVal,
+      time: $('#f_time', dlg).value,
+      priority: $('#f_prio', dlg).value,
+      subtasks,
+      rec: recVal,
+      doneDates: o?.doneDates || [],
+      skipDates: o?.skipDates || [],
+      goalId: $('#f_goal', dlg).value,
+      subjectId: $('#f_sub', dlg).value,
+      noteId: $('#f_note', dlg).value,
+      journalDate: $('#f_jdate', dlg).value,
+      pinnedDay: o?.pinnedDay || '',
+      createdAt: o?.createdAt || Date.now()
+    });
+    dlg.close();
+    if (o) Object.assign(o, next);
+    else if (next) ctx.S.todos.push(next);
+    up();
+  };
+
+  ondel = o
+    ? () => {
+        dlg.close();
+        del('Task deleted.', () => {
+          ctx.S.todos = ctx.S.todos.filter(x => x !== o);
+        });
+      }
+    : null;
+
+  dlg.showModal();
+  $('#f_t', dlg)?.focus();
+}
 
 /* Boot */
 const initHash = location.hash.slice(1);

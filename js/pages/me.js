@@ -27,7 +27,7 @@ export function renderMe() {
       'mh',
       'What shows on Today',
       'eye',
-      `<div class="acts">${Object.entries(CARDS)
+      `<div class="acts"><button type="button" class="chip" data-a="toggle" data-k="overview" aria-pressed="${!ctx.S.off.overview}">Overview row</button>${Object.entries(CARDS)
         .map(
           ([k, [l]]) =>
             `<button type="button" class="chip" data-a="toggle" data-k="${k}" aria-pressed="${!ctx.S.off[k]}">${l}</button>`
